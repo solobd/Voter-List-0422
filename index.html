@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ভোটার তথ্য অনুসন্ধান সিস্টেম</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Bengali -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Bengali', sans-serif; }
+        /* কাস্টম স্ক্রলবার */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+    <!-- মেইন কন্টেইনার (মোবাইল রেসপন্সিভ) -->
+    <div class="max-w-lg mx-auto mt-8 px-4 sm:mt-12">
+        
+        <!-- হেডার সেকশন -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-teal-600 mb-2">ভোটার অনুসন্ধান</h1>
+            <p class="text-sm text-slate-500">নাম, ভোটার নং বা সিরিয়াল নং দিয়ে খুঁজুন</p>
+        </div>
+
+        <!-- এরর মেসেজ (যদি JSON লোড না হয়) -->
+        <div id="error-msg" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4 text-sm text-center">
+            Voter.json ফাইলটি পাওয়া যায়নি! লোকাল সার্ভার ব্যবহার করুন।
+        </div>
+
+        <!-- সার্চ বক্স -->
+        <div class="relative mb-6">
+            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+            <input type="text" id="searchInput" autocomplete="off" class="block w-full p-4 pl-10 text-sm text-slate-900 border border-slate-300 rounded-xl bg-white focus:ring-teal-500 focus:border-teal-500 shadow-sm transition-all" placeholder="যেমন: ০৫১, হাছিনা খাতুন বা ৪৪০৪...">
+        </div>
+
+        <!-- রিয়েল-টাইম সার্চ রেজাল্ট লিস্ট -->
+        <div class="relative">
+            <ul id="suggestionsList" class="hidden absolute z-10 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto mt-[-15px]">
+                <!-- জাভাস্ক্রিপ্ট দিয়ে এখানে লিস্ট তৈরি হবে -->
+            </ul>
+        </div>
+
+        <!-- ভোটারের বিস্তারিত তথ্যের কার্ড (ডিফল্টভাবে লুকানো) -->
+        <div id="voterDetailsCard" class="hidden bg-white rounded-2xl shadow-md border border-slate-100 overflow-hidden transition-all duration-300 transform scale-100 mt-4">
+            <div class="bg-teal-600 px-6 py-4">
+                <h2 class="text-xl font-bold text-white text-center">ভোটারের সম্পূর্ণ তথ্য</h2>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="grid grid-cols-3 border-b border-slate-100 pb-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">সিরিয়াল নং</span>
+                    <span class="col-span-2 text-slate-800 font-bold" id="detail-serial"></span>
+                </div>
+                <div class="grid grid-cols-3 border-b border-slate-100 pb-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">নাম</span>
+                    <span class="col-span-2 text-slate-800 font-bold" id="detail-name"></span>
+                </div>
+                <div class="grid grid-cols-3 border-b border-slate-100 pb-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">ভোটার নং</span>
+                    <span class="col-span-2 text-slate-800" id="detail-voterId"></span>
+                </div>
+                <div class="grid grid-cols-3 border-b border-slate-100 pb-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">পিতার নাম</span>
+                    <span class="col-span-2 text-slate-800" id="detail-father"></span>
+                </div>
+                <div class="grid grid-cols-3 border-b border-slate-100 pb-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">মাতার নাম</span>
+                    <span class="col-span-2 text-slate-800" id="detail-mother"></span>
+                </div>
+                <div class="grid grid-cols-3 border-b border-slate-100 pb-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">পেশা</span>
+                    <span class="col-span-2 text-slate-800" id="detail-profession"></span>
+                </div>
+                <div class="grid grid-cols-3 border-b border-slate-100 pb-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">জন্ম তারিখ</span>
+                    <span class="col-span-2 text-slate-800" id="detail-dob"></span>
+                </div>
+                <div class="grid grid-cols-3">
+                    <span class="col-span-1 font-semibold text-slate-500 text-sm">ঠিকানা</span>
+                    <span class="col-span-2 text-slate-800 leading-relaxed" id="detail-address"></span>
+                </div>
+            </div>
+            <div class="bg-slate-50 px-6 py-3 text-center">
+                <button onclick="closeCard()" class="text-teal-600 font-semibold hover:text-teal-800 text-sm transition-colors">বন্ধ করুন</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JavaScript লজিক -->
+    <script>
+        let voters = [];
+        const searchInput = document.getElementById('searchInput');
+        const suggestionsList = document.getElementById('suggestionsList');
+        const voterDetailsCard = document.getElementById('voterDetailsCard');
+
+        // ১. Voter.json ফাইল লোড করা
+        async function fetchVoters() {
+            try {
+                // ফাইলটি অবশ্যই একই ডিরেক্টরিতে থাকতে হবে
+                const response = await fetch('Voter.json'); 
+                if(!response.ok) throw new Error("Network error");
+                voters = await response.json();
+            } catch (error) {
+                console.error("ডেটা লোড করতে ব্যর্থ:", error);
+                document.getElementById('error-msg').classList.remove('hidden');
+            }
+        }
+
+        // ২. রিয়েল-টাইম সার্চ ফিল্টার
+        searchInput.addEventListener('input', function() {
+            const query = this.value.trim();
+            voterDetailsCard.classList.add('hidden'); // নতুন সার্চের সময় আগের কার্ড লুকানো
+
+            if (query.length === 0) {
+                suggestionsList.classList.add('hidden');
+                return;
+            }
+
+            // নাম, ভোটার আইডি অথবা সিরিয়াল দিয়ে ম্যাচ করা
+            const matchedData = voters.filter(voter => 
+                voter.name.includes(query) || 
+                voter.voter_id.includes(query) || 
+                voter.serial.includes(query)
+            );
+
+            renderSuggestions(matchedData);
+        });
+
+        // ৩. সাজেশান লিস্ট UI তে দেখানো
+        function renderSuggestions(matchedData) {
+            suggestionsList.innerHTML = '';
+            
+            if (matchedData.length === 0) {
+                suggestionsList.innerHTML = `<li class="p-4 text-center text-slate-500 text-sm">কোনো তথ্য পাওয়া যায়নি</li>`;
+                suggestionsList.classList.remove('hidden');
+                return;
+            }
+
+            suggestionsList.classList.remove('hidden');
+
+            matchedData.forEach(voter => {
+                const li = document.createElement('li');
+                li.className = 'p-3 border-b border-slate-100 hover:bg-teal-50 cursor-pointer flex justify-between items-center transition-colors';
+                li.innerHTML = `
+                    <div>
+                        <p class="font-bold text-slate-800 text-sm">${voter.name}</p>
+                        <p class="text-xs text-slate-500">ভোটার নং: ${voter.voter_id}</p>
+                    </div>
+                    <span class="bg-teal-100 text-teal-800 text-xs font-semibold px-2.5 py-0.5 rounded">সিরিয়াল: ${voter.serial}</span>
+                `;
+                
+                // ক্লিক করলে বিস্তারিত দেখাবে
+                li.addEventListener('click', () => displayVoterDetails(voter));
+                suggestionsList.appendChild(li);
+            });
+        }
+
+        // ৪. ক্লিক করা ভোটারের বিস্তারিত কার্ডে দেখানো
+        function displayVoterDetails(voter) {
+            suggestionsList.classList.add('hidden'); // লিস্ট লুকানো
+            searchInput.value = voter.name; // ইনপুট বক্সে নাম বসানো
+
+            // DOM এ ডাটা বসানো
+            document.getElementById('detail-serial').innerText = voter.serial;
+            document.getElementById('detail-name').innerText = voter.name;
+            document.getElementById('detail-voterId').innerText = voter.voter_id;
+            document.getElementById('detail-father').innerText = voter.father;
+            document.getElementById('detail-mother').innerText = voter.mother;
+            document.getElementById('detail-profession').innerText = voter.profession;
+            document.getElementById('detail-dob').innerText = voter.dob;
+            document.getElementById('detail-address').innerText = voter.address;
+
+            // কার্ডটি শো করা
+            voterDetailsCard.classList.remove('hidden');
+        }
+
+        // ৫. কার্ড বন্ধ করার ফাংশন
+        function closeCard() {
+            voterDetailsCard.classList.add('hidden');
+            searchInput.value = '';
+            searchInput.focus();
+        }
+
+        // শুরুতে ডেটা লোড কল করা
+        fetchVoters();
+    </script>
+</body>
+</html>
